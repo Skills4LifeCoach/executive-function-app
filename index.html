@@ -565,19 +565,19 @@ function TaskForm({onAdd,today,heading='Log New Homework, Task or Habit',forName
  const [title,setTitle]=useState('');
  const [type,setType]=useState('homework');
  const [due,setDue]=useState(today);
- const [daily,setDaily]=useState(false);
+ const [rule,setRule]=useState('none');const [wdays,setWdays]=useState([]);
  const [core,setCore]=useState(false);
  const [msg,setMsg]=useState('');
  const [err,setErr]=useState('');
  const clear=()=>{setMsg('');setErr('')};
- const isDaily=daily||type==='habit';
+ const isDaily=rule!=='none'||type==='habit';  const eff=rule==='none'?'daily':rule;  const ruleStr=eff==='days'?'days:'+[...wdays].sort().join(','):eff;
  const submit=(e)=>{
   e.preventDefault();
   if(!title.trim()){setErr('Enter a title, like "Math worksheet" or "Read for 10 minutes".');setMsg('');return}
   if(!isDaily&&!due){setErr('Choose a due date so it can show on the calendar.');setMsg('');return}
-  onAdd({t:title.trim(),type,date:due||today,daily:isDaily,core});
+  if(isDaily&&eff==='days'&&wdays.length===0){setErr('Pick at least one day of the week.');setMsg('');return}   onAdd({t:title.trim(),type,date:due||today,daily:isDaily,rule:isDaily?ruleStr:'',core});
   const whose=forName?forName+'’s':'your';
-  setMsg(`Added "${title.trim()}" to ${whose} Task List`+(isDaily?' (repeats every day).':` and pinned it to ${fmtShort(due)} on the calendar.`));
+  setMsg(`Added "${title.trim()}" to ${whose} Task List`+(isDaily?' ('+ruleLabel({rule:ruleStr})+').':` and pinned it to ${fmtShort(due)} on the calendar.`));
   setErr('');setTitle('');setCore(false);
  };
  const inp="w-full border border-slate-300 rounded-xl px-3 py-2 focus:border-brand bg-white";
@@ -593,9 +593,13 @@ function TaskForm({onAdd,today,heading='Log New Homework, Task or Habit',forName
      <input type="date" value={due} onChange={e=>{setDue(e.target.value);clear()}} className={inp}/></label>
    </div>
    <div className="grid sm:grid-cols-2 gap-3">
-    <button type="button" role="switch" aria-checked={isDaily} disabled={type==='habit'} onClick={()=>{setDaily(!daily);clear()}} className="flex items-center gap-3 text-left disabled:opacity-70">
-     <span className={'w-12 h-7 rounded-full p-1 transition shrink-0 '+(isDaily?'bg-brand':'bg-slate-300')}><span className={'block w-5 h-5 bg-white rounded-full transition '+(isDaily?'translate-x-5':'')}/></span>
-     <span><span className="block font-semibold text-slate-800">Repeats every day</span><span className="block text-xs text-slate4">{type==='habit'?'Habits always repeat daily':'Resets each morning after it is checked off'}</span></span></button>
+    <div className="space-y-2">
+ <label className="block"><span className="block text-sm font-semibold text-slate-700 mb-1">Repeats</span>
+  <select value={type==='habit'&&rule==='none'?'daily':rule} onChange={e=>{setRule(e.target.value);clear()}} className={inp}>
+   {type!=='habit'&&<option value="none">Does not repeat</option>}
+   <option value="daily">Every day</option><option value="every_other_day">Every other day</option><option value="days">Certain days of the week</option></select></label>
+ {isDaily&&eff==='days'&&<div className="flex flex-wrap gap-1.5" role="group" aria-label="Days of the week">{DAY_NAMES.map((n,i)=>(<button key={n} type="button" aria-pressed={wdays.includes(i)} onClick={()=>{setWdays(w=>w.includes(i)?w.filter(z=>z!==i):[...w,i]);clear()}} className={'px-3 py-1.5 rounded-full text-sm font-semibold transition '+(wdays.includes(i)?'bg-brand text-white':'bg-slate-100 text-slate4 hover:text-slate-900')}>{n}</button>))}</div>}
+</div>
     <button type="button" role="switch" aria-checked={core} onClick={()=>{setCore(!core);clear()}} className="flex items-center gap-3 text-left">
      <span className={'w-12 h-7 rounded-full p-1 transition shrink-0 '+(core?'bg-brand':'bg-slate-300')}><span className={'block w-5 h-5 bg-white rounded-full transition '+(core?'translate-x-5':'')}/></span>
      <span><span className="block font-semibold text-slate-800">Part of a core goal</span><span className="block text-xs text-slate4">Marks it with a Core star</span></span></button>
@@ -1284,10 +1288,10 @@ function App(){
 
  /* Homework, daily tasks and habits. Daily items store completion per date, so they reset automatically each day.
     The same addTask and removeTask are used by the student and by the coach (for the selected student). */
- const addTask=({t,type,date,daily,core})=>{
+ const addTask=({t,type,date,daily,rule,core})=>{
   const id=newId();
-  setTasks(x=>[...x,{id,t,type,date,daily,core,done:false,doneDates:[]}]);
-  sb.from('tasks').insert({id,student_id:activeId,title:t,type,due_date:date||null,is_daily:daily,is_core_goal:core,done:false,done_dates:[]}).then(check);
+  setTasks(x=>[...x,{id,t,type,date,daily,rule,core,done:false,doneDates:[]}]);
+  sb.from('tasks').insert({id,student_id:activeId,title:t,type,due_date:date||null,is_daily:daily,repeat_rule:daily?rule:null,is_core_goal:core,done:false,done_dates:[]}).then(check);
  };
  const toggleTask=(id)=>{
   const x=tasks.find(y=>y.id===id);if(!x)return;
