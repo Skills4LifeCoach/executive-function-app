@@ -74,7 +74,7 @@ const mapGoal=(r)=>({id:r.id,g:r.title,due:r.due_date||'',assigned:!r.is_persona
   /* Order by saved position first; steps without one fall back to creation time, then ID, so every person sees the same order. */
   .sort((a,b)=>((a.position==null?1e9:a.position)-(b.position==null?1e9:b.position))||String(a.created_at).localeCompare(String(b.created_at))||String(a.id).localeCompare(String(b.id)))
   .map(s=>({id:s.id,t:s.title,done:s.done,pos:s.position==null?null:s.position}))});
-const mapTask=(r)=>({id:r.id,t:r.title,type:r.type,date:r.due_date||'',daily:r.is_daily,core:r.is_core_goal,done:r.done,doneDates:r.done_dates||[]});
+const mapTask=(r)=>({id:r.id,t:r.title,type:r.type,date:r.due_date||'',daily:r.is_daily,rule:r.is_daily?(r.repeat_rule||'daily'):'',core:r.is_core_goal,done:r.done,doneDates:r.done_dates||[]});
 const mapLog=(r)=>({id:r.id,date:r.session_date,wins:r.wins||'',focus:r.next_focus||'',note:r.parent_note||'',toParent:r.show_to_parent,toStudent:r.show_to_student,emailed:!!r.parent_emailed_at});
 
 const Logo=({size=48})=>(
@@ -117,13 +117,13 @@ const newId=()=>(window.crypto&&crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-
 
 /* Homework, daily tasks and habits. Daily items (and all habits) reset every day: completion is stored per date in doneDates. */
 const isDoneToday=(x,today)=>x.daily?x.doneDates.includes(today):x.done;
-const streakOf=(x,today)=>{
+const streakOfOld=(x,today)=>{
  let n=0;const d=parseISO(today);
  if(!x.doneDates.includes(today))d.setDate(d.getDate()-1);
  while(x.doneDates.includes(dateToISO(d))){n++;d.setDate(d.getDate()-1)}
  return n;
 };
-const typeMeta={
+const DAY_NAMES=['Sun','Mon','Tue','Wed','Thu','Fri','Sat']; const ruleDays=(r)=>r&&r.startsWith('days:')?r.slice(5).split(',').filter(Boolean).map(Number):[]; /* Does this repeating item happen on date d? */ const occursOn=(x,d)=>{  if(!x.daily)return false;  if(x.date&&d<x.date)return false;  const r=x.rule||'daily';  if(r==='every_other_day'){const a=parseISO(x.date||d),b=parseISO(d);return Math.round((b-a)/864e5)%2===0}  if(r.startsWith('days:'))return ruleDays(r).includes(parseISO(d).getDay());  return true; }; const isDueToday=(x,today)=>x.daily?occursOn(x,today):true; const ruleLabel=(x)=>{  const r=x.rule||'daily';  if(r==='every_other_day')return 'Every other day';  if(r.startsWith('days:')){const ds=ruleDays(r);   if(ds.length===5&&!ds.includes(0)&&!ds.includes(6))return 'Weekdays';   return 'Every '+ds.map(n=>DAY_NAMES[n]).join(', ')}  return 'Every day'; }; /* Streak = scheduled days completed in a row. Days it was not scheduled never break it. */ const streakOf=(x,today)=>{  let n=0;const d=parseISO(today);  for(let i=0;i<400;i++){   const s=dateToISO(d);   if(x.date&&s<x.date)break;   if(x.doneDates.includes(s))n++;   else if(occursOn(x,s)&&s!==today)break;   d.setDate(d.getDate()-1);  }  return n; }; const bestStreak=(x)=>{  if(!x.doneDates.length)return 0;  const ds=[...x.doneDates].sort();let best=0,run=0;  const d=parseISO(ds[0]),end=parseISO(todayISO());  for(let i=0;i<800&&d<=end;i++){   const s=dateToISO(d);   if(x.doneDates.includes(s)){run++;best=Math.max(best,run)}   else if(occursOn(x,s))run=0;   d.setDate(d.getDate()+1);  }  return best; }; const typeMeta={
  homework:{label:'Homework',plural:'Homework Assignments'},
  task:{label:'Task',plural:'Tasks'},
  habit:{label:'Habit',plural:'Habit Entries'}
@@ -336,7 +336,7 @@ function CalendarSection({goals,today,sessions,tasks=[]}){
  const taskEvents=(d)=>tasks.flatMap(x=>{
   if(x.daily){
    if(x.doneDates.includes(d))return [{k:x.type,t:x.t,n:x.type==='habit'?'Habit completed':'Task completed',done:true}];
-   if(x.date===d)return [{k:x.type,t:x.t,n:'Starts today and repeats every day.',done:false}];
+   if(x.date===d)return [{k:x.type,t:x.t,n:'Starts today. '+ruleLabel(x)+'.',done:false}];
    return [];
   }
   if(x.date===d)return [{k:x.type,t:x.t,n:x.done?'Completed':'Due today',done:x.done}];
@@ -532,9 +532,9 @@ function TaskList({tasks,today,toggleTask,removeTask}){
  const [filter,setFilter]=useState('all');
  const shown=tasks.filter(x=>filter==='all'||x.type===filter)
   .slice().sort((a,b)=>(isDoneToday(a,today)-isDoneToday(b,today))||((a.date||'9999').localeCompare(b.date||'9999')));
- const doneCount=tasks.filter(x=>isDoneToday(x,today)).length;
+ const doneCount=tasks.filter(x=>isDueToday(x,today)&&isDoneToday(x,today)).length;
  const tabs=[['all','All'],['homework','Homework'],['task','Tasks'],['habit','Habits']];
- return(<Card title="Task List: Homework, Tasks & Habits" icon={ListChecks} action={<span className="text-xs font-semibold text-slate4">{doneCount} of {tasks.length} done today</span>}>
+ return(<Card title="Task List: Homework, Tasks & Habits" icon={ListChecks} action={<span className="text-xs font-semibold text-slate4">{doneCount} of {tasks.filter(x=>isDueToday(x,today)).length} done today</span>}>
   <div role="tablist" aria-label="Filter task list" className="flex flex-wrap gap-1.5 mb-4">{tabs.map(([k,l])=>(
    <button key={k} type="button" role="tab" aria-selected={filter===k} onClick={()=>setFilter(k)} className={'px-3 py-1.5 rounded-full text-sm font-semibold transition '+(filter===k?'bg-brand text-white':'bg-slate-100 text-slate4 hover:text-slate-900')}>{l}</button>))}</div>
   {shown.length===0
@@ -548,9 +548,9 @@ function TaskList({tasks,today,toggleTask,removeTask}){
        <span className={'block font-semibold '+(done?'line-through text-slate-400':'text-slate-800')}>{x.t}</span>
        <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate4 mt-0.5">
         <span className="inline-flex items-center gap-1 font-semibold text-brand"><M.Ic size={12}/>{typeMeta[x.type].label}</span>
-        {x.daily?<span>Repeats daily</span>:(x.date&&<span>Due {fmtShort(x.date)}</span>)}
+        {x.daily?<span>{ruleLabel(x)}</span>:(x.date&&<span>Due {fmtShort(x.date)}</span>)}
         {x.core&&<span className="inline-flex items-center gap-1 font-semibold text-royal"><Star size={12}/>Core</span>}
-        {x.daily&&st>0&&<span className="inline-flex items-center gap-1 font-semibold text-orange-600"><Flame size={12}/>{st}-day streak</span>}
+        {x.daily&&st>0&&<span className="inline-flex items-center gap-1 font-semibold text-orange-600"><Flame size={12}/>{(x.rule||'daily')==='daily'?'-day streak':' in a row'}</span>}
        </span>
       </span>
      </button>
@@ -786,7 +786,7 @@ function Student({goals,toggleStep,addStep,removeStep,renameStep,addGoal,editGoa
 /* ---------- Weekly summary for parents: completion and streaks over a 7-day window ---------- */
 const lastNDays=(end,n)=>Array.from({length:n},(_,i)=>{const d=parseISO(end);d.setDate(d.getDate()-(n-1-i));return dateToISO(d)});
 /* Longest run of consecutive completed days, ever, for a daily task or habit. */
-const bestStreak=(x)=>{
+const bestStreakOld=(x)=>{
  const ds=[...new Set(x.doneDates)].sort();let best=0,run=0,prev=null;
  for(const d of ds){
   if(prev){const n=parseISO(prev);n.setDate(n.getDate()+1);run=dateToISO(n)===d?run+1:1}else run=1;
@@ -806,7 +806,7 @@ function WeeklySummary({tasks,today}){
  const cell=(x,d)=>{
   if(x.doneDates.includes(d))return 'done';
   if(x.date&&d<x.date)return 'na';
-  if(d>=today)return 'pending';
+  if(!occursOn(x,d))return 'na';   if(d>=today)return 'pending';
   return 'missed';
  };
  const rows=recurring.map(x=>{
@@ -849,7 +849,7 @@ function WeeklySummary({tasks,today}){
      {tile('Completion',pct===null?'–':pct+'%',totalExp?`${totalDone} of ${totalExp} done`:'')}
      {tile('Check-ins',rExp?`${rDone}/${rExp}`:'–','Repeating tasks & habits')}
      {tile('Homework & tasks',oDue?`${oDone}/${oDue}`:'–','Due this week')}
-     {tile('Current streak',topStreak>0?topStreak+(topStreak===1?' day':' days'):'–','Longest running habit')}
+     {tile('Current streak',topStreak>0?String(topStreak):'–','Check-ins in a row')}
     </div>
     <p className="text-sm text-slate-700 bg-brand/5 rounded-xl p-3">{note}</p>
     {rows.length>0&&<div>
@@ -861,13 +861,13 @@ function WeeklySummary({tasks,today}){
        <li key={r.x.id} className="grid gap-1 items-center p-1.5 rounded-xl border border-slate-200 bg-white" style={cols}>
         <span className="min-w-0"><span className="block font-semibold text-slate-800 truncate">{r.x.t}</span>
          <span className="flex flex-wrap items-center gap-x-2 text-xs text-slate4"><span className="inline-flex items-center gap-1 font-semibold text-brand"><M.Ic size={11}/>{typeMeta[r.x.type].label}</span>
-          {r.streak>0&&<span className="inline-flex items-center gap-1 font-semibold text-orange-600"><Flame size={11}/>{r.streak}-day streak</span>}
+          {r.streak>0&&<span className="inline-flex items-center gap-1 font-semibold text-orange-600"><Flame size={11}/>{r.streak}{(r.x.rule||'daily')==='daily'?'-day streak':' in a row'}</span>}
           {r.best>1&&<span>Best: {r.best}</span>}</span></span>
         {r.cs.map((c,i)=><span key={i} className="flex justify-center">{mark(c)}</span>)}
         <span className="text-center text-sm font-bold text-slate-700">{r.done}/{r.exp}</span>
        </li>);})}</ul>
      </div></div>
-     <p className="text-xs text-slate4 mt-2">Green means done. Pink means missed. Gray means not checked yet. A dash means the item had not started yet.</p>
+     <p className="text-xs text-slate4 mt-2">Green means done. Pink means missed. Gray means not checked yet. A dash means the item was not scheduled that day.</p>
     </div>}
     {oneTime.length>0&&<div>
      <h4 className="font-bold text-slate-800 mb-2">Homework &amp; tasks due this week</h4>
@@ -1009,10 +1009,10 @@ function CoachTaskList({tasks,today,studentName,removeTask,readOnly=false}){
  const overdue=(x)=>!x.daily&&!x.done&&x.date&&x.date<today;
  const shown=tasks.filter(x=>filter==='all'||x.type===filter)
   .slice().sort((a,b)=>(isDoneToday(a,today)-isDoneToday(b,today))||((a.date||'9999').localeCompare(b.date||'9999')));
- const doneCount=tasks.filter(x=>isDoneToday(x,today)).length;
+ const doneCount=tasks.filter(x=>isDueToday(x,today)&&isDoneToday(x,today)).length;
  const overdueCount=tasks.filter(overdue).length;
  return(<Card title={(studentName?studentName+'’s ':'Student ')+'Task List'} icon={ListChecks}
-  action={<span className="text-xs font-semibold text-slate4">{doneCount} of {tasks.length} done today{overdueCount>0&&<span className="text-red-600"> · {overdueCount} overdue</span>}</span>}>
+  action={<span className="text-xs font-semibold text-slate4">{doneCount} of {tasks.filter(x=>isDueToday(x,today)).length} done today{overdueCount>0&&<span className="text-red-600"> · {overdueCount} overdue</span>}</span>}>
   <div role="tablist" aria-label="Filter student task list" className="flex flex-wrap gap-1.5 mb-4">{tabs.map(([k,l])=>(
    <button key={k} type="button" role="tab" aria-selected={filter===k} onClick={()=>setFilter(k)} className={'px-3 py-1.5 rounded-full text-sm font-semibold transition '+(filter===k?'bg-brand text-white':'bg-slate-100 text-slate4 hover:text-slate-900')}>{l}</button>))}</div>
   {shown.length===0
@@ -1026,10 +1026,10 @@ function CoachTaskList({tasks,today,studentName,removeTask,readOnly=false}){
        <span className={'block font-semibold '+(done?'line-through text-slate-400':'text-slate-800')}>{x.t}</span>
        <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate4 mt-0.5">
         <span className="inline-flex items-center gap-1 font-semibold text-brand"><M.Ic size={12}/>{typeMeta[x.type].label}</span>
-        {x.daily?<span>Repeats daily</span>:(x.date&&<span>Due {fmtShort(x.date)}</span>)}
+        {x.daily?<span>{ruleLabel(x)}</span>:(x.date&&<span>Due {fmtShort(x.date)}</span>)}
         {overdue(x)&&<span className="font-semibold text-red-600">Overdue</span>}
         {x.core&&<span className="inline-flex items-center gap-1 font-semibold text-royal"><Star size={12}/>Core</span>}
-        {x.daily&&st>0&&<span className="inline-flex items-center gap-1 font-semibold text-orange-600"><Flame size={12}/>{st}-day streak</span>}
+        {x.daily&&st>0&&<span className="inline-flex items-center gap-1 font-semibold text-orange-600"><Flame size={12}/>{(x.rule||'daily')==='daily'?'-day streak':' in a row'}</span>}
        </span>
       </span>
      </div>
