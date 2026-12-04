@@ -550,7 +550,7 @@ function TaskList({tasks,today,toggleTask,removeTask}){
         <span className="inline-flex items-center gap-1 font-semibold text-brand"><M.Ic size={12}/>{typeMeta[x.type].label}</span>
         {x.daily?<span>{ruleLabel(x)}</span>:(x.date&&<span>Due {fmtShort(x.date)}</span>)}
         {x.core&&<span className="inline-flex items-center gap-1 font-semibold text-royal"><Star size={12}/>Core</span>}
-        {x.daily&&st>0&&<span className="inline-flex items-center gap-1 font-semibold text-orange-600"><Flame size={12}/>{(x.rule||'daily')==='daily'?'-day streak':' in a row'}</span>}
+        {x.daily&&st>0&&<span className="inline-flex items-center gap-1 font-semibold text-orange-600"><Flame size={12}/>{st}{(x.rule||'daily')==='daily'?'-day streak':' in a row'}</span>}
        </span>
       </span>
      </button>
@@ -1033,7 +1033,7 @@ function CoachTaskList({tasks,today,studentName,removeTask,readOnly=false}){
         {x.daily?<span>{ruleLabel(x)}</span>:(x.date&&<span>Due {fmtShort(x.date)}</span>)}
         {overdue(x)&&<span className="font-semibold text-red-600">Overdue</span>}
         {x.core&&<span className="inline-flex items-center gap-1 font-semibold text-royal"><Star size={12}/>Core</span>}
-        {x.daily&&st>0&&<span className="inline-flex items-center gap-1 font-semibold text-orange-600"><Flame size={12}/>{(x.rule||'daily')==='daily'?'-day streak':' in a row'}</span>}
+        {x.daily&&st>0&&<span className="inline-flex items-center gap-1 font-semibold text-orange-600"><Flame size={12}/>{st}{(x.rule||'daily')==='daily'?'-day streak':' in a row'}</span>}
        </span>
       </span>
      </div>
