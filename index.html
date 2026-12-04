@@ -131,7 +131,7 @@ const typeMeta={
 
 const kindMeta={
  session:{label:'Session',Ic:Users},
- task:{label:'Daily task',Ic:ListChecks},
+ task:{label:'Task',Ic:ListChecks},
  homework:{label:'Homework',Ic:BookOpen},
  habit:{label:'Habit',Ic:Repeat},
  goal:{label:'Core goal',Ic:Target},
@@ -335,7 +335,7 @@ function CalendarSection({goals,today,sessions,tasks=[]}){
  const [view,setView]=useState({y:parseISO(today).getFullYear(),m:parseISO(today).getMonth()});
  const taskEvents=(d)=>tasks.flatMap(x=>{
   if(x.daily){
-   if(x.doneDates.includes(d))return [{k:x.type,t:x.t,n:x.type==='habit'?'Habit completed':'Daily task completed',done:true}];
+   if(x.doneDates.includes(d))return [{k:x.type,t:x.t,n:x.type==='habit'?'Habit completed':'Task completed',done:true}];
    if(x.date===d)return [{k:x.type,t:x.t,n:'Starts today and repeats every day.',done:false}];
    return [];
   }
@@ -533,8 +533,8 @@ function TaskList({tasks,today,toggleTask,removeTask}){
  const shown=tasks.filter(x=>filter==='all'||x.type===filter)
   .slice().sort((a,b)=>(isDoneToday(a,today)-isDoneToday(b,today))||((a.date||'9999').localeCompare(b.date||'9999')));
  const doneCount=tasks.filter(x=>isDoneToday(x,today)).length;
- const tabs=[['all','All'],['homework','Homework'],['task','Daily Tasks'],['habit','Habits']];
- return(<Card title="Task List: Homework, Daily Tasks & Habits" icon={ListChecks} action={<span className="text-xs font-semibold text-slate4">{doneCount} of {tasks.length} done today</span>}>
+ const tabs=[['all','All'],['homework','Homework'],['task','Tasks'],['habit','Habits']];
+ return(<Card title="Task List: Homework, Tasks & Habits" icon={ListChecks} action={<span className="text-xs font-semibold text-slate4">{doneCount} of {tasks.length} done today</span>}>
   <div role="tablist" aria-label="Filter task list" className="flex flex-wrap gap-1.5 mb-4">{tabs.map(([k,l])=>(
    <button key={k} type="button" role="tab" aria-selected={filter===k} onClick={()=>setFilter(k)} className={'px-3 py-1.5 rounded-full text-sm font-semibold transition '+(filter===k?'bg-brand text-white':'bg-slate-100 text-slate4 hover:text-slate-900')}>{l}</button>))}</div>
   {shown.length===0
@@ -588,7 +588,7 @@ function TaskForm({onAdd,today,heading='Log New Homework, Task or Habit',forName
      <input value={title} onChange={e=>{setTitle(e.target.value);clear()}} placeholder="e.g., Math worksheet, page 42" aria-invalid={!!err&&!title.trim()} className={inp}/></label>
     <label className="block"><span className="block text-sm font-semibold text-slate-700 mb-1">Type</span>
      <select value={type} onChange={e=>{setType(e.target.value);clear()}} className={inp}>
-      <option value="homework">Homework Assignment</option><option value="task">Daily Task</option><option value="habit">Habit Entry</option></select></label>
+      <option value="homework">Homework Assignment</option><option value="task">Task</option><option value="habit">Habit Entry</option></select></label>
     <label className="block"><span className="block text-sm font-semibold text-slate-700 mb-1">{isDaily?'Start Date':'Due Date'}</span>
      <input type="date" value={due} onChange={e=>{setDue(e.target.value);clear()}} className={inp}/></label>
    </div>
@@ -847,13 +847,13 @@ function WeeklySummary({tasks,today}){
    :<div className="space-y-5">
     <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
      {tile('Completion',pct===null?'–':pct+'%',totalExp?`${totalDone} of ${totalExp} done`:'')}
-     {tile('Daily check-ins',rExp?`${rDone}/${rExp}`:'–','Daily tasks & habits')}
+     {tile('Check-ins',rExp?`${rDone}/${rExp}`:'–','Repeating tasks & habits')}
      {tile('Homework & tasks',oDue?`${oDone}/${oDue}`:'–','Due this week')}
      {tile('Current streak',topStreak>0?topStreak+(topStreak===1?' day':' days'):'–','Longest running habit')}
     </div>
     <p className="text-sm text-slate-700 bg-brand/5 rounded-xl p-3">{note}</p>
     {rows.length>0&&<div>
-     <h4 className="font-bold text-slate-800 mb-2">Daily tasks &amp; habits</h4>
+     <h4 className="font-bold text-slate-800 mb-2">Repeating tasks &amp; habits</h4>
      <div className="overflow-x-auto"><div className="min-w-[540px]">
       <div className="grid gap-1 items-center text-xs text-slate4 mb-1" style={cols}>
        <span/>{days.map(d=><span key={d} className={'text-center font-semibold '+(d===today?'text-royal':'')}>{parseISO(d).toLocaleDateString('en-US',{weekday:'short'})}</span>)}<span className="text-center font-semibold">Total</span></div>
@@ -1005,7 +1005,7 @@ function GoalAssigner({onAssign,onEdit,onRenameStep,onRemoveStep,goals,studentNa
    (done status is the student's to change) and can remove items. New items are added with the form below it. */
 function CoachTaskList({tasks,today,studentName,removeTask,readOnly=false}){
  const [filter,setFilter]=useState('all');
- const tabs=[['all','All'],['homework','Homework'],['task','Daily Tasks'],['habit','Habits']];
+ const tabs=[['all','All'],['homework','Homework'],['task','Tasks'],['habit','Habits']];
  const overdue=(x)=>!x.daily&&!x.done&&x.date&&x.date<today;
  const shown=tasks.filter(x=>filter==='all'||x.type===filter)
   .slice().sort((a,b)=>(isDoneToday(a,today)-isDoneToday(b,today))||((a.date||'9999').localeCompare(b.date||'9999')));
@@ -1016,7 +1016,7 @@ function CoachTaskList({tasks,today,studentName,removeTask,readOnly=false}){
   <div role="tablist" aria-label="Filter student task list" className="flex flex-wrap gap-1.5 mb-4">{tabs.map(([k,l])=>(
    <button key={k} type="button" role="tab" aria-selected={filter===k} onClick={()=>setFilter(k)} className={'px-3 py-1.5 rounded-full text-sm font-semibold transition '+(filter===k?'bg-brand text-white':'bg-slate-100 text-slate4 hover:text-slate-900')}>{l}</button>))}</div>
   {shown.length===0
-   ?<p className="text-sm text-slate4 py-6 text-center">{readOnly?'No homework, tasks or habits have been added yet.':'Nothing here yet. Use the form below to add homework, a daily task or a habit.'}</p>
+   ?<p className="text-sm text-slate4 py-6 text-center">{readOnly?'No homework, tasks or habits have been added yet.':'Nothing here yet. Use the form below to add homework, a task or a habit.'}</p>
    :<ul className="space-y-1.5">{shown.map(x=>{
     const done=isDoneToday(x,today);const M=kindMeta[x.type];const st=x.daily?streakOf(x,today):0;
     return(<li key={x.id} className="flex items-center gap-1">
@@ -1350,7 +1350,7 @@ function App(){
    {!booting&&!recovering&&!pendingAuth&&!user&&(creating?<SignUp onBack={()=>setCreating(false)} onSignedUp={signedUp}/>:<Login onLogin={handleLogin} onCreate={()=>setCreating(true)} notice={notice} linkError={LINK_ERROR}/>)}
    {!booting&&!recovering&&user&&<>
     <h1 className="text-2xl font-extrabold text-slate-800 mb-1">{role==='student'?'Student Dashboard':role==='parent'?'Parent Portal':'Coach Dashboard'}</h1>
-    <p className="text-slate4 mb-6">{role==='student'?'Your goals, homework, daily tasks, habits, and calendar.':role==='parent'?'Weekly summary, progress, session updates, and wins.':'Log the session, assign goals and tasks, and choose what parents can see.'}</p>
+    <p className="text-slate4 mb-6">{role==='student'?'Your goals, homework, tasks, habits, and calendar.':role==='parent'?'Weekly summary, progress, session updates, and wins.':'Log the session, assign goals and tasks, and choose what parents can see.'}</p>
     {dbError&&<div role="alert" className="no-print flex gap-2 items-start bg-red-50 border border-red-200 text-red-700 rounded-xl p-3 text-sm mb-5"><AlertCircle size={18} className="shrink-0 mt-0.5"/><p className="flex-1">{dbError}</p>
      <button type="button" onClick={()=>setDbError('')} aria-label="Dismiss message" className="p-0.5 rounded hover:bg-red-100"><X size={14}/></button></div>}
     {role!=='student'&&<StudentPicker students={students} activeId={activeId} setActiveId={setActiveId} label={role==='parent'?'Child:':'Student:'}/>}
