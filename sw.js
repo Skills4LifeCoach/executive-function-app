@@ -1,4 +1,4 @@
-const CACHE = 's4l-v1';   // bump this if you change this file or the list below
+const CACHE = 's4l-v2';   // bump this if you change this file or the list below
 const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon-192.png'];
 const CDN = ['unpkg.com', 'cdn.jsdelivr.net', 'cdn.tailwindcss.com',
              'fonts.googleapis.com', 'fonts.gstatic.com'];
